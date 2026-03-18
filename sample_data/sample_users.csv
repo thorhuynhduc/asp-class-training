@@ -1,0 +1,11 @@
+username,email,created_at,status
+john_doe,john.doe@email.com,2024-01-15,active
+jane_smith,jane.smith@email.com,2024-01-16,active
+bob_wilson,bob.w@email.com,2024-01-17,inactive
+alice_brown,alice.b@email.com,2024-01-18,active
+charlie_davis,charlie.d@email.com,2024-01-19,inactive
+diana_prince,diana.p@email.com,2024-01-20,active
+edward_norton,edward.n@email.com,2024-01-21,active
+fiona_green,fiona.g@email.com,2024-01-22,inactive
+george_harris,george.h@email.com,2024-01-23,active
+helen_clark,helen.c@email.com,2024-01-24,inactive
