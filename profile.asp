@@ -156,6 +156,9 @@ Set profile = GetUserProfile(Session("userId"))
             </div>
             
             <div class="actions">
+                <a href="orders_list.asp" class="btn btn-primary">
+                    Go to Orders List
+                </a>
                 <a href="export_profile.asp?userId=<%= profile("id") %>" class="btn btn-primary">
                     📥 Export Profile
                 </a>

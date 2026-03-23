@@ -31,7 +31,7 @@ Function AuthenticateUser(username, password)
     If Not rs.EOF Then
         ' Kiểm tra tài khoản bị khóa
         If rs("is_locked") = True Then
-            InsertLog "lab2", "Login failed - Account locked: " & username, "WARNING"
+            WriteLog "lab2", "Login failed - Account locked: " & username
             AuthenticateUser = False
             Exit Function
         End If
@@ -55,17 +55,13 @@ Function AuthenticateUser(username, password)
             updateCmd.Execute
             
             Set updateCmd = Nothing
-            
-           ' ' InsertLog "lab2", "Login successful: " & username, "SUCCESS"
 
            WriteLog "lab2", "Login successful: " & username & " and id: " & Session("userId")
             result = True
         Else
-            'InsertLog "lab2", "Login failed - Wrong password: " & username, "WARNING"
             WriteLog "lab2", "Login failed - Wrong password: " & username
         End If
     Else
-        'InsertLog "lab2", "Login failed - User not found: " & username, "WARNING"
         WriteLog "lab2", "Login failed - User not found: " & username
     End If
     

@@ -162,7 +162,7 @@ If Request.TotalBytes > 0 Then
                                                 successCount = successCount + batchSize
                                             Else
                                                 failCount = failCount + batchSize
-                                                InsertLog "lab2", "Batch insert error: " & Err.Description, "ERROR"
+                                                WriteLog "lab2", "Batch insert error: " & Err.Description
                                             End If
                                             On Error GoTo 0
                                             
@@ -188,7 +188,7 @@ If Request.TotalBytes > 0 Then
                                 successCount = successCount + (processedCount Mod batchSize)
                             Else
                                 failCount = failCount + (processedCount Mod batchSize)
-                                InsertLog "lab2", "Final batch insert error: " & Err.Description, "ERROR"
+                                WriteLog "lab2", "Final batch insert error: " & Err.Description
                             End If
                             
                             On Error GoTo 0
@@ -205,7 +205,7 @@ If Request.TotalBytes > 0 Then
                         throughput = Round(processedCount / processTime, 2)
                         
                         resultMsg = "Import completed: " & successCount & " success, " & failCount & " failed"
-                        InsertLog "lab2", "Import completed: " & successCount & " success, " & failCount & " failed, " & throughput & " rows/sec", "SUCCESS"
+                        WriteLog "lab2", "Import completed: " & successCount & " success, " & failCount & " failed, " & throughput & " rows/sec"
                     End If
                 End If
             Else

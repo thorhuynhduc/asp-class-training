@@ -1,4 +1,4 @@
-<%
+﻿<%
 
 Option Explicit
 
@@ -51,6 +51,224 @@ Function SafeOutput(data)
     Else
         SafeOutput = Server.HTMLEncode(CStr(data))
     End If
+End Function
+
+' Hàm dd - dump and die
+Sub dd(variable, varName)
+    Call DumpVariable(variable, varName)
+    Response.End
+End Sub
+
+' ====================================================
+' HÀM DEBUG ĐƠN GIẢN VÀ ỔN ĐỊNH
+' ====================================================
+
+' Hàm dump variable - phiên bản đơn giản, không dùng indent phức tạp
+Sub DumpVariable(var, varName)
+    If IsEmpty(varName) Or varName = "" Then
+        varName = "Variable"
+    End If
+    
+    Response.Write "<div style='background:#1e1e1e; color:#d4d4d4; font-family:Consolas,Monaco,monospace; padding:15px; margin:10px 0; border-radius:5px; border-left:5px solid #ff6b6b; overflow:auto;'>"
+    Response.Write "<div style='color:#ff6b6b; font-weight:bold; margin-bottom:10px;'>[DEBUG] " & Server.HTMLEncode(varName) & "</div>"
+    
+    Call SimplePrint(var, 0)
+    
+    Response.Write "</div>"
+End Sub
+
+' Hàm in biến đơn giản - KHÔNG DÙNG String() function
+Sub SimplePrint(var, level)
+    Dim i, key, dataType, indentStr
+    
+    ' Tạo indent bằng cách lặp đơn giản
+    indentStr = ""
+    For i = 1 To level
+        indentStr = indentStr & "&nbsp;&nbsp;"
+    Next
+    
+    If IsNull(var) Then
+        Response.Write indentStr & "<span style='color:#569cd6;'>NULL</span><br>"
+        Exit Sub
+    End If
+    
+    If IsEmpty(var) Then
+        Response.Write indentStr & "<span style='color:#569cd6;'>Empty</span><br>"
+        Exit Sub
+    End If
+    
+    On Error Resume Next
+    dataType = TypeName(var)
+    If Err.Number <> 0 Then dataType = "Unknown"
+    On Error GoTo 0
+    
+    Select Case dataType
+        Case "Integer", "Long", "Byte", "Short", "Double", "Single", "Currency", "Decimal"
+            Response.Write indentStr & "<span style='color:#b5cea8;'>" & var & "</span> "
+            Response.Write "<span style='color:#6a9955;'>(" & dataType & ")</span><br>"
+            
+        Case "String"
+            Dim dispStr
+            dispStr = Server.HTMLEncode(var)
+            Response.Write indentStr & "<span style='color:#ce9178;'>""" & dispStr & """</span> "
+            Response.Write "<span style='color:#6a9955;'>(" & dataType & ", len=" & Len(var) & ")</span><br>"
+            
+        Case "Boolean"
+            If var Then
+                Response.Write indentStr & "<span style='color:#569cd6;'>True</span> "
+            Else
+                Response.Write indentStr & "<span style='color:#569cd6;'>False</span> "
+            End If
+            Response.Write "<span style='color:#6a9955;'>(" & dataType & ")</span><br>"
+            
+        Case "Date"
+            Response.Write indentStr & "<span style='color:#b5cea8;'>" & var & "</span> "
+            Response.Write "<span style='color:#6a9955;'>(" & dataType & ")</span><br>"
+            
+        Case "Object"
+            If var Is Nothing Then
+                Response.Write indentStr & "<span style='color:#569cd6;'>Nothing</span><br>"
+            Else
+                Response.Write indentStr & "<span style='color:#4ec9b0;'>Object: " & dataType & "</span><br>"
+                
+                On Error Resume Next
+                If dataType = "Dictionary" Then
+                    For Each key In var
+                        Response.Write indentStr & "&nbsp;&nbsp;[<span style='color:#9cdcfe;'>" & Server.HTMLEncode(key) & "</span>] => "
+                        Call SimplePrint(var(key), level + 1)
+                    Next
+                ElseIf InStr(dataType, "Recordset") > 0 Then
+                    If Not var.EOF Then
+                        For i = 0 To var.Fields.Count - 1
+                            Response.Write indentStr & "&nbsp;&nbsp;<span style='color:#9cdcfe;'>" & var.Fields(i).Name & "</span> => "
+                            Call SimplePrint(var.Fields(i).Value, level + 1)
+                        Next
+                    Else
+                        Response.Write indentStr & "&nbsp;&nbsp;<span style='color:#6a9955;'>[empty recordset]</span><br>"
+                    End If
+                End If
+                On Error GoTo 0
+            End If
+            
+        Case Else
+            If IsArray(var) Then
+                Dim lb, ub, arrLen
+                On Error Resume Next
+                lb = LBound(var)
+                ub = UBound(var)
+                If Err.Number <> 0 Then
+                    lb = 0
+                    ub = 0
+                End If
+                On Error GoTo 0
+                
+                arrLen = ub - lb + 1
+                Response.Write indentStr & "<span style='color:#4ec9b0;'>Array(" & arrLen & ")</span><br>"
+                
+                Dim maxDisplay: maxDisplay = 20
+                For i = lb To ub
+                    If i - lb >= maxDisplay Then
+                        Response.Write indentStr & "&nbsp;&nbsp;<span style='color:#6a9955;'>... and " & (arrLen - maxDisplay) & " more</span><br>"
+                        Exit For
+                    End If
+                    Response.Write indentStr & "&nbsp;&nbsp;[<span style='color:#b5cea8;'>" & i & "</span>] => "
+                    Call SimplePrint(var(i), level + 1)
+                Next
+            Else
+                Response.Write indentStr & "<span style='color:#ce9178;'>" & Server.HTMLEncode(CStr(var)) & "</span> "
+                Response.Write "<span style='color:#6a9955;'>(" & dataType & ")</span><br>"
+            End If
+    End Select
+End Sub
+
+' Hàm debug để kiểm tra biến
+Sub CheckVariable(varName, varValue)
+    If Err.Number <> 0 Then
+        Response.Write "<div style='color:red; background:#ffeeee; padding:5px; margin:2px;'>"
+        Response.Write "ERROR at variable: <strong>" & varName & "</strong><br>"
+        Response.Write "Error Number: " & Err.Number & "<br>"
+        Response.Write "Error Description: " & Err.Description & "<br>"
+        Response.Write "Line: " & varName & " is undefined or invalid<br>"
+        Response.Write "</div>"
+        Err.Clear
+    End If
+End Sub
+
+
+' Hàm tạo timestamp an toàn cho tên file
+Function GetSafeTimestamp()
+    Dim currentDate, currentYear, currentMonth, currentDay
+    Dim currentHour, currentMinute, currentSecond
+    
+    currentDate = Now()
+    currentYear = Year(currentDate)
+    currentMonth = Right("0" & Month(currentDate), 2)
+    currentDay = Right("0" & Day(currentDate), 2)
+    currentHour = Right("0" & Hour(currentDate), 2)
+    currentMinute = Right("0" & Minute(currentDate), 2)
+    currentSecond = Right("0" & Second(currentDate), 2)
+    
+    GetSafeTimestamp = currentYear & currentMonth & currentDay & "_" & _
+                       currentHour & currentMinute & currentSecond
+End Function
+
+
+Function IIf(condition, truePart, falsePart)
+    ' Debug: In ra thông tin khi có lỗi
+    On Error Resume Next
+    
+    Dim debugMsg
+    debugMsg = ""
+    
+    If Err.Number <> 0 Then
+        debugMsg = "ERROR BEFORE IIf: " & Err.Description & "<br>"
+        Err.Clear
+    End If
+    
+    ' Kiểm tra tham số truePart có phải là recordset field không
+    If IsObject(truePart) Then
+        If TypeName(truePart) = "Recordset" Then
+            debugMsg = debugMsg & "WARNING: truePart is a Recordset object<br>"
+        End If
+    End If
+    
+    If condition Then
+        IIf = truePart
+    Else
+        IIf = falsePart
+    End If
+    
+    If Err.Number <> 0 Then
+        debugMsg = debugMsg & "ERROR in IIf: " & Err.Description & "<br>"
+        debugMsg = debugMsg & "Condition: " & condition & "<br>"
+        debugMsg = debugMsg & "truePart type: " & TypeName(truePart) & " <br>"
+        debugMsg = debugMsg & "falsePart type: " & TypeName(falsePart) & "<br>"
+        
+        Response.Write "<div style='background:#ffcccc; padding:5px; margin:5px;'>"
+        Response.Write debugMsg
+        Response.Write "</div>"
+        
+        IIf = "[Error]"
+        Err.Clear
+    End If
+End Function
+
+' Hàm làm sạch đường dẫn
+Function CleanFilePath(folder, prefix, timestamp, token)
+    Dim cleanName
+    cleanName = prefix & "_" & timestamp & "_" & token
+    ' Loại bỏ các ký tự không hợp lệ
+    cleanName = Replace(cleanName, "/", "_")
+    cleanName = Replace(cleanName, ":", "_")
+    cleanName = Replace(cleanName, " ", "_")
+    cleanName = Replace(cleanName, "\", "_")
+    cleanName = Replace(cleanName, "?", "_")
+    cleanName = Replace(cleanName, "*", "_")
+    cleanName = Replace(cleanName, """", "_")
+    cleanName = Replace(cleanName, "<", "_")
+    cleanName = Replace(cleanName, ">", "_")
+    cleanName = Replace(cleanName, "|", "_")
+    CleanFilePath = folder & "\" & cleanName
 End Function
 
 ' Biến toàn cục

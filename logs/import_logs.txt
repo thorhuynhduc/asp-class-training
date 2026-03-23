@@ -1,5 +1,10 @@
-3/19/2026 11:27:27 AM - lab2 - CSRF validation failed
-3/19/2026 11:30:27 AM - lab2 - CSRF validation failed
-3/19/2026 11:44:44 AM - lab2 - Login successful: admin and id: 1
-3/19/2026 11:51:29 AM - lab2 - Login successful: admin and id: 1
-3/19/2026 11:55:27 AM - lab2 - Login successful: admin and id: 1
+3/23/2026 2:02:42 PM - lab3 - DeleteOrder: Starting transaction for orderId=36
+3/23/2026 2:02:42 PM - lab3 - Delete order items executed for orderId=36
+3/23/2026 2:02:42 PM - lab3 - DeleteOrder: Committed transaction for orderId=36
+3/23/2026 2:02:42 PM - lab3 - Order deleted: 36
+3/23/2026 2:03:01 PM - lab3 - DeleteOrder: Starting transaction for orderId=1
+3/23/2026 2:03:02 PM - lab3 - Delete order items executed for orderId=1
+3/23/2026 2:03:02 PM - lab3 - DeleteOrder: Committed transaction for orderId=1
+3/23/2026 2:03:02 PM - lab3 - Order deleted: 1
+3/23/2026 2:05:06 PM - lab3 - Exported page 1 as csv
+3/23/2026 2:05:19 PM - lab3 - Exported page 1 as json

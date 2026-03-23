@@ -34,4 +34,14 @@ Sub InsertLog(lab_name, message, status)
     Set conn = Nothing
     On Error GoTo 0
 End Sub
+
+' Hàm đóng connection an toàn
+Sub CloseConnection(conn)
+    If IsObject(conn) Then
+        On Error Resume Next
+        conn.Close
+        On Error GoTo 0
+    End If
+    Set conn = Nothing
+End Sub
 %>
