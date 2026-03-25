@@ -95,7 +95,7 @@ Select Case format
 End Select
 
 ' Ghi log
-InsertLog "lab2", "Exported profile: user " & userId & " as " & format, "SUCCESS"
+WriteLog "lab2", "Exported profile: user " & userId & " as " & format
 
 rs.Close
 Set rs = Nothing

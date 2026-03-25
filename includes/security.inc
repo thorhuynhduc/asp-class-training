@@ -74,15 +74,46 @@ End Sub
 
 ' Hàm kiểm tra CSRF token
 Function ValidateCSRFToken()
-    Dim sessionToken, formToken
-    sessionToken = Session("csrf_token")
-    formToken = Trim(Request.Form("csrf_token"))
-    
+    Dim sessionToken, formToken, uploader
+
+    If Request.TotalBytes > 0 Then
+        Set uploader = New FreeASPUpload
+        uploader.Upload()
+
+        formToken = ""
+        If uploader.Form("csrf_token") <> "" Then
+            formToken = Trim(uploader.Form("csrf_token"))
+        Else
+            formToken = Trim(Request.Form("csrf_token"))
+        End If
+    Else
+        formToken = ""
+    End If
+
+    sessionToken = Trim(Session("csrf_token"))
+
+    ' Normalize: loại bỏ ký tự null và ký tự không phải hex
+    sessionToken = CleanToken(sessionToken)
+    formToken = CleanToken(formToken)
+
     If sessionToken = "" Or formToken = "" Then
         ValidateCSRFToken = False
     Else
         ValidateCSRFToken = (sessionToken = formToken)
     End If
+End Function
+
+' Hàm làm sạch token: loại bỏ ký tự null và chỉ giữ hex + dấu ngoặc
+Function CleanToken(token)
+    Dim clean, i, ch
+    clean = ""
+    For i = 1 To Len(token)
+        ch = Mid(token, i, 1)
+        If (Asc(ch) >= 48 And Asc(ch) <= 57) Or (Asc(ch) >= 65 And Asc(ch) <= 70) Or (Asc(ch) >= 97 And Asc(ch) <= 102) Or Asc(ch) = 123 Or Asc(ch) = 125 Then
+            clean = clean & ch
+        End If
+    Next
+    CleanToken = clean
 End Function
 
 ' Hàm tạo CSRF token

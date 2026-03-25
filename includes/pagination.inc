@@ -87,16 +87,6 @@ Function GetOrdersPage(lastId, pageSize)
     Set GetOrdersPage = ordersList
 End Function
 
-Sub ClearCommandParameters(cmd)
-    On Error Resume Next
-    If Not cmd Is Nothing Then
-        Do While cmd.Parameters.Count > 0
-            cmd.Parameters.Delete 0
-        Loop
-    End If
-    On Error GoTo 0
-End Sub
-
 ' Hàm lấy chi tiết order
 Function GetOrderDetail(orderId)
     Dim conn, cmd, rs, orderDetail

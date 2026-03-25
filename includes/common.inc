@@ -23,6 +23,53 @@ Sub WriteLog(lab_name, message)
     Set logFile = Nothing
 End Sub
 
+Function SafeNumber(value, defaultValue, decimalPlaces)
+    On Error Resume Next
+    
+    ' Kiểm tra giá trị
+    If IsNull(value) Or IsEmpty(value) Then
+        SafeNumber = defaultValue
+        Exit Function
+    End If
+    
+    ' Kiểm tra có phải số không
+    If Not IsNumeric(value) Then
+        SafeNumber = defaultValue
+        Exit Function
+    End If
+    
+    ' Format theo số decimal places
+    If decimalPlaces = 0 Then
+        SafeNumber = FormatNumber(value, 0)
+    Else
+        SafeNumber = FormatNumber(value, decimalPlaces)
+    End If
+    
+    If Err.Number <> 0 Then
+        SafeNumber = defaultValue
+    End If
+    
+    On Error GoTo 0
+End Function
+
+Function ConvertToSQLDate(inputDate)
+    Dim arrDate, dayVal, monthVal, yearVal
+    
+    ' Giả sử input là "1/10/2026" (dd/MM/yyyy)
+    arrDate = Split(inputDate, "/")
+    
+    If UBound(arrDate) = 2 Then
+        monthVal = arrDate(0)
+        dayVal = arrDate(1)
+        yearVal = arrDate(2)
+        
+        ' Format YYYY-MM-DD (an toàn với SQL Server)
+        ConvertToSQLDate = yearVal & "-" & Right("0" & monthVal, 2) & "-" & Right("0" & dayVal, 2)
+    Else
+        ConvertToSQLDate = inputDate
+    End If
+End Function
+
 ' Hàm kiểm tra file extension
 Function IsValidCSV(filename)
     Dim ext
@@ -194,6 +241,15 @@ Sub CheckVariable(varName, varValue)
     End If
 End Sub
 
+Sub ClearCommandParameters(cmd)
+    On Error Resume Next
+    If Not cmd Is Nothing Then
+        Do While cmd.Parameters.Count > 0
+            cmd.Parameters.Delete 0
+        Loop
+    End If
+    On Error GoTo 0
+End Sub
 
 ' Hàm tạo timestamp an toàn cho tên file
 Function GetSafeTimestamp()

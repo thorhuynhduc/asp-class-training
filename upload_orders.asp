@@ -91,15 +91,15 @@ End If
                 <h4>Orders CSV:</h4>
                 <div class="csv-sample">
 order_id,user_id,total_amount,status,created_at,updated_at<br>
-1,1001,250.50,1,2024-01-15 10:30:00,2024-01-15 10:30:00<br>
-2,1002,189.99,2,2024-01-16 14:20:00,2024-01-16 14:20:00
+1,1,250.50,1,2024-01-15 10:30:00,2026-03-15 10:30:00<br>
+2,1,189.99,2,2024-01-16 14:20:00,2026-03-16 14:20:00
                 </div>
                 
                 <h4>Order Items CSV:</h4>
                 <div class="csv-sample">
 item_id,order_id,product_id,qty,price,created_at<br>
-1,1,101,2,75.00,2024-01-15 10:30:00<br>
-2,1,102,1,100.50,2024-01-15 10:30:00
+1,1,101,2,75.00,2026-03-15 10:30:00<br>
+2,1,102,1,100.50,2026-03-15 10:30:00
                 </div>
                 <p><small>Note: order_id must exist in orders table before importing items</small></p>
             </div>

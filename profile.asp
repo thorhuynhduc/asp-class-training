@@ -154,16 +154,33 @@ Set profile = GetUserProfile(Session("userId"))
                 Login time: <%= FormatDateTime(Session("login_time"), 1) & " " & FormatDateTime(Session("login_time"), 4) %><br>
                 Session ID: <%= Session.SessionID %>
             </div>
+
+            <div class="actions">
+                <a href="upload_categories.asp" class="btn btn-primary">
+                    Upload Categories
+                </a>
+                <a href="upload_products.asp" class="btn btn-primary">
+                    Upload Products
+                </a>
+                <a href="upload_orders.asp" class="btn btn-primary">
+                    Upload Orders
+                </a>
+                <a href="upload_accounts.asp" class="btn btn-secondary">
+                    📤 Upload Accounts
+                </a>
+            </div>
             
             <div class="actions">
                 <a href="orders_list.asp" class="btn btn-primary">
                     Go to Orders List
                 </a>
+                <a href="sales_report.asp" class="btn btn-primary">
+                    Go to Sales Report
+                </a>
+            </div>
+            <div class="actions">
                 <a href="export_profile.asp?userId=<%= profile("id") %>" class="btn btn-primary">
                     📥 Export Profile
-                </a>
-                <a href="upload_accounts.asp" class="btn btn-secondary">
-                    📤 Upload Accounts
                 </a>
                 <a href="logout.asp" class="btn btn-danger">
                     🚪 Đăng xuất

@@ -1,0 +1,11 @@
+product_id,name,category_id,price
+101,Laptop Pro,1,1299.99
+102,Smartphone X,1,899.99
+103,Wireless Headphones,1,199.99
+104,Smart Watch,1,299.99
+105,Men's T-Shirt,2,29.99
+106,Women's Jeans,2,79.99
+107,Winter Jacket,2,149.99
+108,Python Programming,3,49.99
+109,ASP Classic Guide,3,39.99
+200,SQL Performance,3,59.99

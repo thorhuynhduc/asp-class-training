@@ -16,9 +16,10 @@ Dim itemsProcessed, itemsSuccess, itemsFail
 Dim startTime, endTime, processTime
 Dim batchSize, batchData, conn, cmd, sql
 Dim i, lineCount, hasOrders, hasItems
+Dim csvFile, content, lines
 
 ' Cấu hình
-batchSize = 5000
+batchSize = 1000
 ordersProcessed = 0
 ordersSuccess = 0
 ordersFail = 0
@@ -52,6 +53,8 @@ If Request.TotalBytes > 0 Then
         SafeOutput(ordersPath)
         fileItem.SaveAs ordersPath
         hasOrders = True
+        
+        WriteLog "lab3", "Orders file saved, size: " & fso.GetFile(ordersPath).Size
     End If
     
     ' Lấy file items
@@ -61,18 +64,51 @@ If Request.TotalBytes > 0 Then
         itemsPath = CleanFilePath(uploadFolder, "items_import", safeTimestamp, GenerateSessionToken()) & ".csv"
         fileItem.SaveAs itemsPath
         hasItems = True
+        ' Count items for reporting
+        Set csvFile = fso.OpenTextFile(itemsPath, 1, False)
+        content = csvFile.ReadAll
+        csvFile.Close
+        lines = Split(content, vbCrLf)
+        itemsProcessed = UBound(lines) - LBound(lines)
+        If itemsProcessed > 0 Then itemsProcessed = itemsProcessed - 1 ' Exclude header
     End If
     
-    ' Import orders
-    If hasOrders And fso.FileExists(ordersPath) Then
-        Call ImportOrders(ordersPath)
-        fso.DeleteFile ordersPath
-    End If
-    
-    ' Import order items
-    If hasItems And fso.FileExists(itemsPath) Then
-        Call ImportOrderItems(itemsPath)
-        fso.DeleteFile itemsPath
+    ' Get connection and start transaction
+    Set conn = GetConnection()
+    If Not conn Is Nothing Then
+        ' On Error Resume Next
+        ' conn.BeginTrans
+        
+        ' Import orders
+        If hasOrders And fso.FileExists(ordersPath) Then
+            WriteLog "lab3", "Starting import orders, hasOrders: " & hasOrders & ", path: " & ordersPath
+            Call ImportOrders(ordersPath, conn)
+            fso.DeleteFile ordersPath
+        Else
+            WriteLog "lab3", "Not importing orders, hasOrders: " & hasOrders & ", path exists: " & fso.FileExists(ordersPath)
+        End If
+        
+        ' Import order items if any orders were imported successfully
+        If hasItems And fso.FileExists(itemsPath) And ordersSuccess > 0 Then
+            Call ImportOrderItems(itemsPath, conn)
+            fso.DeleteFile itemsPath
+        ElseIf hasItems Then
+            ' Skip importing items if no orders were imported successfully
+            itemsFail = itemsProcessed
+            WriteLog "lab3", "Skipped importing order items because no orders were imported successfully. Orders: " & ordersSuccess & "/" & ordersProcessed & " success, " & ordersFail & " failed."
+        End If
+        
+        ' Commit or rollback
+        ' If Err.Number = 0 And ordersFail = 0 And (Not hasItems Or itemsFail = 0) Then
+        '     conn.CommitTrans
+        ' Else
+        '     conn.RollbackTrans
+        '     WriteLog "lab3", "Transaction rolled back due to errors."
+        ' End If
+        
+        conn.Close
+        Set conn = Nothing
+        ' On Error GoTo 0
     End If
     
     Set uploader = Nothing
@@ -87,13 +123,22 @@ processTime = endTime - startTime
     'Array(ordersSuccess, ordersProcessed, itemsSuccess, itemsProcessed, processTime))
 
 ' Hàm import orders
-Sub ImportOrders(filePath)
-    Dim csvFile, content, lines, headers, lineData
+Sub ImportOrders(filePath, conn)
+    WriteLog "lab3", "In ImportOrders start"
+    Dim stream, content, lines, headers, lineData
     Dim sqlInsert, cmdInsert, batchValues, batchCount
     
-    Set csvFile = fso.OpenTextFile(filePath, 1, False)
-    content = csvFile.ReadAll
-    csvFile.Close
+    ' Read file as UTF-8 with BOM handling
+    Set stream = Server.CreateObject("ADODB.Stream")
+    stream.Type = 2 ' adTypeText
+    stream.Charset = "utf-8"
+    stream.Open
+    stream.LoadFromFile filePath
+    content = stream.ReadText
+    stream.Close
+    Set stream = Nothing
+    
+    WriteLog "lab3", "Content read for orders, length: " & Len(content)
     
     lines = Split(content, vbCrLf)
     lineCount = UBound(lines) - LBound(lines) + 1
@@ -104,18 +149,21 @@ Sub ImportOrders(filePath)
     End If
     
     ' Kiểm tra header
-    headers = Split(LCase(lines(0)), ",")
+    Dim headerLine
+    headerLine = lines(0)
+    WriteLog "lab3", "Raw header: '" & headerLine & "'"
+    headerLine = Replace(headerLine, ChrW(&HFEFF), "") ' Remove BOM
+    WriteLog "lab3", "Header after BOM removal: '" & headerLine & "'"
+    headers = Split(LCase(headerLine), ",")
+    WriteLog "lab3", "Header check for orders, headers: " & Join(headers, ",")
     If UBound(headers) < 5 Or headers(0) <> "order_id" Or headers(1) <> "user_id" Then
         ordersFail = ordersFail + (lineCount - 1)
+        WriteLog "lab3", "Header invalid for orders"
         Exit Sub
     End If
+    WriteLog "lab3", "Header ok for orders"
     
-    ' Kết nối database
-    Set conn = GetConnection()
-    If conn Is Nothing Then
-        ordersFail = ordersFail + (lineCount - 1)
-        Exit Sub
-    End If
+    ' Connection passed from caller
     
     ' Tạo command
     Set cmdInsert = Server.CreateObject("ADODB.Command")
@@ -125,56 +173,57 @@ Sub ImportOrders(filePath)
     ' Batch insert
     batchValues = ""
     batchCount = 0
-    ordersProcessed = lineCount - 1
+    ordersProcessed = 0
     
     For i = 1 To UBound(lines)
-        lineData = Split(lines(i), ",")
-        If UBound(lineData) >= 5 Then
-            Dim orderId, userId, totalAmount, status, createdAt, updatedAt
-            
-            orderId = Trim(lineData(0))
-            userId = Trim(lineData(1))
-            totalAmount = Trim(lineData(2))
-            status = Trim(lineData(3))
-            createdAt = Trim(lineData(4))
-            updatedAt = Trim(lineData(5))
-            
-            If IsNumeric(orderId) And IsNumeric(userId) And IsNumeric(totalAmount) And IsNumeric(status) Then
-                ' Thêm vào batch
-                If batchValues <> "" Then batchValues = batchValues & ","
-                batchValues = batchValues & sprintf("(%s, %s, %s, %s, '%s', '%s')", _
-                    Array(orderId, userId, totalAmount, status, createdAt, updatedAt))
-                batchCount = batchCount + 1
-                
-                ' Execute batch
-                If batchCount >= batchSize Then
-                    Call ExecuteBatchInsert(batchValues)
-                    batchValues = ""
-                    batchCount = 0
+        If Trim(lines(i)) <> "" Then
+            ordersProcessed = ordersProcessed + 1
+            lineData = Split(lines(i), ",")
+
+            If UBound(lineData) >= 5 Then
+                Dim orderId, userId, totalAmount, status, createdAt, updatedAt
+
+                orderId = Trim(lineData(0))
+                userId = Trim(lineData(1))
+                totalAmount = Trim(lineData(2))
+                status = Trim(lineData(3))
+                createdAt = Trim(lineData(4))
+                updatedAt = Trim(lineData(5))
+
+                If IsNumeric(orderId) And IsNumeric(userId) And IsNumeric(totalAmount) And IsNumeric(status) Then
+                    ' Thêm vào batch
+                    If batchValues <> "" Then batchValues = batchValues & ","
+                    batchValues = batchValues & sprintf("(%s, %s, %s, %s, '%s', '%s')", _
+                        Array(orderId, userId, totalAmount, status, createdAt, updatedAt))
+                    batchCount = batchCount + 1
+
+                    ' Execute batch
+                    If batchCount >= batchSize Then
+                        Call ExecuteBatchInsert(batchValues, batchCount)
+                        batchValues = ""
+                        batchCount = 0
+                    End If
+                Else
+                    ordersFail = ordersFail + 1
                 End If
             Else
                 ordersFail = ordersFail + 1
             End If
-        Else
-            ordersFail = ordersFail + 1
         End If
     Next
     
+    WriteLog "lab3", "After for orders, ordersSuccess: " & ordersSuccess & ", ordersFail: " & ordersFail
+    
     ' Execute batch cuối
     If batchValues <> "" Then
-        Call ExecuteBatchInsert(batchValues)
-    End If
-    
-    If IsObject(conn) Then
-        conn.Close
-        Set conn = Nothing
+        Call ExecuteBatchInsert(batchValues, batchCount)
     End If
     
     Set cmdInsert = Nothing
 End Sub
 
 ' Execute batch insert
-Sub ExecuteBatchInsert(values)
+Sub ExecuteBatchInsert(values, batchCount)
     Dim sql
     On Error Resume Next
     
@@ -182,26 +231,35 @@ Sub ExecuteBatchInsert(values)
           "INSERT INTO test.dbo.orders (order_id, user_id, total_amount, status, created_at, updated_at) VALUES " & values & "; " & _
           "SET IDENTITY_INSERT test.dbo.orders OFF;"
     
+    WriteLog "lab3", "Executing orders batch insert, sql length: " & Len(sql) & ", batchCount: " & batchCount
+    
     conn.Execute sql
     
     If Err.Number = 0 Then
         ordersSuccess = ordersSuccess + batchCount
+        WriteLog "lab3", "Orders batch success, added: " & batchCount
     Else
         ordersFail = ordersFail + batchCount
-        'WriteLog "lab3", "Batch insert error: " & Err.Description
+        WriteLog "lab3", "Batch insert error: " & Err.Description
     End If
     
     On Error GoTo 0
 End Sub
 
 ' Hàm import order items
-Sub ImportOrderItems(filePath)
-    Dim csvFile, content, lines, headers, lineData
+Sub ImportOrderItems(filePath, conn)
+    Dim stream, content, lines, headers, lineData
     Dim batchValues, batchCount
     
-    Set csvFile = fso.OpenTextFile(filePath, 1, False)
-    content = csvFile.ReadAll
-    csvFile.Close
+    ' Read file as UTF-8 with BOM handling
+    Set stream = Server.CreateObject("ADODB.Stream")
+    stream.Type = 2 ' adTypeText
+    stream.Charset = "utf-8"
+    stream.Open
+    stream.LoadFromFile filePath
+    content = stream.ReadText
+    stream.Close
+    Set stream = Nothing
     
     lines = Split(content, vbCrLf)
     lineCount = UBound(lines) - LBound(lines) + 1
@@ -217,61 +275,111 @@ Sub ImportOrderItems(filePath)
         itemsFail = itemsFail + (lineCount - 1)
         Exit Sub
     End If
-
-    ' Kết nối database
-    Set conn = GetConnection()
-    If conn Is Nothing Then
-        itemsFail = itemsFail + (lineCount - 1)
-        Exit Sub
+    
+    ' Collect unique IDs from CSV for pre-check
+    Dim requiredOrders, requiredProducts, key
+    Set requiredOrders = Server.CreateObject("Scripting.Dictionary")
+    Set requiredProducts = Server.CreateObject("Scripting.Dictionary")
+    For i = 1 To UBound(lines)
+        lineData = Split(lines(i), ",")
+        If UBound(lineData) >= 2 Then
+            key = Trim(lineData(1))
+            If IsNumeric(key) Then requiredOrders(key) = True
+            key = Trim(lineData(2))
+            If IsNumeric(key) Then requiredProducts(key) = True
+        End If
+    Next
+    
+    ' Fetch existing orders in batch (IN clauses chunked to <=1000)
+    Dim existingOrders, existingProducts, ids, chunkSql, rs
+    Set existingOrders = Server.CreateObject("Scripting.Dictionary")
+    Set existingProducts = Server.CreateObject("Scripting.Dictionary")
+    If requiredOrders.Count > 0 Then
+        ids = requiredOrders.Keys
+        For i = 0 To UBound(ids) Step 1000
+            Dim endIdx, inIds
+            endIdx = i + 999
+            If endIdx > UBound(ids) Then endIdx = UBound(ids)
+            inIds = JoinArray(ids, i, endIdx)
+            chunkSql = "SELECT order_id FROM test.dbo.orders WHERE order_id IN (" & inIds & ")"
+            Set rs = conn.Execute(chunkSql)
+            While Not rs.EOF
+                existingOrders(CStr(rs("order_id"))) = True
+                rs.MoveNext
+            Wend
+            rs.Close
+            Set rs = Nothing
+        Next
+    End If
+    If requiredProducts.Count > 0 Then
+        ids = requiredProducts.Keys
+        For i = 0 To UBound(ids) Step 1000
+            Dim endIdx2, inIds2
+            endIdx2 = i + 999
+            If endIdx2 > UBound(ids) Then endIdx2 = UBound(ids)
+            inIds2 = JoinArray(ids, i, endIdx2)
+            chunkSql = "SELECT product_id FROM test.dbo.products WHERE product_id IN (" & inIds2 & ")"
+            Set rs = conn.Execute(chunkSql)
+            While Not rs.EOF
+                existingProducts(CStr(rs("product_id"))) = True
+                rs.MoveNext
+            Wend
+            rs.Close
+            Set rs = Nothing
+        Next
     End If
     
     ' Batch insert
     batchValues = ""
     batchCount = 0
-    itemsProcessed = lineCount - 1
+    itemsProcessed = 0
     
     For i = 1 To UBound(lines)
-        lineData = Split(lines(i), ",")
-        If UBound(lineData) >= 5 Then
-            Dim itemId, orderId, productId, qty, price, createdAt
-            
-            itemId = Trim(lineData(0))
-            orderId = Trim(lineData(1))
-            productId = Trim(lineData(2))
-            qty = Trim(lineData(3))
-            price = Trim(lineData(4))
-            createdAt = Trim(lineData(5))
-            
-            If IsNumeric(itemId) And IsNumeric(orderId) And IsNumeric(productId) And IsNumeric(qty) And IsNumeric(price) Then
-                batchValues = batchValues & IIf(batchValues <> "", ",", "")
-                batchValues = batchValues & sprintf("(%s, %s, %s, %s, %s, '%s')", _
-                    Array(itemId, orderId, productId, qty, price, createdAt))
-                batchCount = batchCount + 1
-                
-                If batchCount >= batchSize Then
-                    Call ExecuteItemsBatchInsert(batchValues)
-                    batchValues = ""
-                    batchCount = 0
+        If Trim(lines(i)) <> "" Then
+            itemsProcessed = itemsProcessed + 1
+            lineData = Split(lines(i), ",")
+
+            If UBound(lineData) >= 5 Then
+                Dim itemId, orderId, productId, qty, price, createdAt
+
+                itemId = Trim(lineData(0))
+                orderId = Trim(lineData(1))
+                productId = Trim(lineData(2))
+                qty = Trim(lineData(3))
+                price = Trim(lineData(4))
+                createdAt = Trim(lineData(5))
+
+                If IsNumeric(itemId) And IsNumeric(orderId) And IsNumeric(productId) And IsNumeric(qty) And IsNumeric(price) Then
+                    ' Check if order and product exist using preloaded dictionaries
+                    If existingOrders.Exists(orderId) And existingProducts.Exists(productId) Then
+                        batchValues = batchValues & IIf(batchValues <> "", ",", "")
+                        batchValues = batchValues & sprintf("(%s, %s, %s, %s, %s, '%s')", _
+                            Array(itemId, orderId, productId, qty, price, createdAt))
+                        batchCount = batchCount + 1
+
+                        If batchCount >= batchSize Then
+                            Call ExecuteItemsBatchInsert(batchValues, batchCount)
+                            batchValues = ""
+                            batchCount = 0
+                        End If
+                    Else
+                        itemsFail = itemsFail + 1
+                    End If
+                Else
+                    itemsFail = itemsFail + 1
                 End If
             Else
                 itemsFail = itemsFail + 1
             End If
-        Else
-            itemsFail = itemsFail + 1
         End If
     Next
     
     If batchValues <> "" Then
-        Call ExecuteItemsBatchInsert(batchValues)
-    End If
-    
-    If IsObject(conn) Then
-        conn.Close
-        Set conn = Nothing
+        Call ExecuteItemsBatchInsert(batchValues, batchCount)
     End If
 End Sub
 
-Sub ExecuteItemsBatchInsert(values)
+Sub ExecuteItemsBatchInsert(values, batchCount)
     Dim sqlInsertItem
 
     On Error Resume Next
@@ -289,7 +397,7 @@ Sub ExecuteItemsBatchInsert(values)
     Else
         itemsFail = itemsFail + batchCount
 
-        dd Err.Description, Err.Number
+        WriteLog "lab3", "Batch insert items error: " & Err.Description
     End If
     
     On Error GoTo 0
@@ -302,6 +410,16 @@ Function sprintf(format, args)
         format = Replace(format, "%s", args(i), 1, 1)
     Next
     sprintf = format
+End Function
+
+Function JoinArray(values, startIdx, endIdx)
+    Dim result, j
+    result = ""
+    For j = startIdx To endIdx
+        If result <> "" Then result = result & ","
+        result = result & values(j)
+    Next
+    JoinArray = result
 End Function
 
 %>
@@ -363,7 +481,7 @@ End Function
         </div>
         
         <div class="success">
-            <strong>✅ Import Completed!</strong><br>
+            <strong>Import Completed!</strong><br>
             Orders: <%= ordersSuccess %> successful, <%= ordersFail %> failed<br>
             Items: <%= itemsSuccess %> successful, <%= itemsFail %> failed<br>
             Total time: <%= FormatNumber(processTime, 2) %> seconds<br>
