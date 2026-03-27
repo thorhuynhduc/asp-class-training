@@ -165,6 +165,9 @@ Set profile = GetUserProfile(Session("userId"))
                 <a href="upload_orders.asp" class="btn btn-primary">
                     Upload Orders
                 </a>
+                <a href="upload_articles.asp" class="btn btn-primary">
+                    Upload Articles
+                </a>
                 <a href="upload_accounts.asp" class="btn btn-secondary">
                     📤 Upload Accounts
                 </a>
@@ -176,6 +179,9 @@ Set profile = GetUserProfile(Session("userId"))
                 </a>
                 <a href="sales_report.asp" class="btn btn-primary">
                     Go to Sales Report
+                </a>
+                <a href="search.asp" class="btn btn-primary">
+                    Go to Article Search
                 </a>
             </div>
             <div class="actions">

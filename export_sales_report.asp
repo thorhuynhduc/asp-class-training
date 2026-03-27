@@ -195,5 +195,5 @@ For i = 0 To dailyData.Count - 1
 Next
 
 ' Ghi log
-InsertLog "lab4", "Sales report exported: " & fromDate & " to " & toDate, "SUCCESS"
+WriteLog "lab4", "Sales report exported: " & fromDate & " to " & toDate
 %>

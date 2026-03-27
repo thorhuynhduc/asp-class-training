@@ -1,148 +1,148 @@
-# Lab 4 - Báo cáo phức tạp và tối ưu hiệu năng
+﻿# Lab 5 - Search Articles, Stored Procedure, Streaming Import
 
-## 1. Mục tiêu và tổng quan
-Lab 4 triển khai hệ thống báo cáo doanh số phức tạp, gồm:
-- Joins giữa `orders`, `order_items`, `products`, `categories`.
-- Aggregation (SUM, COUNT, AVG) cho revenue, quantity.
-- Window function (running total theo ngày).
-- Import lớn (products/categories/order_items) kèm validation header/BOM.
-- Export CSV báo cáo.
+## 1. Muc tieu va tong quan
+Lab 5 trien khai chuc nang tim kiem nang cao cho `test.dbo.articles`, gom:
+- Search theo tu khoa trong `title` va `body`.
+- Filter theo `tags`, `author_id`, khoang ngay `published_at`.
+- Sap xep theo `date`, `title`, `author`.
+- Keyset pagination voi `last_id`.
+- Streaming import CSV lon cho articles.
+- Export CSV cho search result hien tai.
 
-## 2. Quy trình thực thi
-1. Upload file CSV / import cho mỗi entity.
-2. Xác thực header + parse UTF-8+BOM.
-3. Batch insert (batchSize = 1000) với `SET IDENTITY_INSERT`.
-4. Chạy query report trên `sales_report.asp` + export via `export_sales_report.asp`.
+## 2. Thanh phan da trien khai
+- `sql/sp_SearchArticles.sql`: stored procedure tim kiem articles tren SQL Server.
+- `search.asp`: giao dien search va hien thi ket qua.
+- `includes/search.inc`: helper goi stored procedure bang `ADODB.Command`.
+- `export_search_results.asp`: export CSV cho ket qua search.
+- `upload_articles.asp`, `import_articles.asp`: upload va import articles theo batch.
+- `sample_data/articles_sample.csv`: du lieu mau de test import va search.
 
-## 3. DB schema cấp thiết
-- `training.orders`, `training.order_items` (đã tồn tại trong Lab3).
-- `training.products`:
+## 3. Database schema
 ```sql
-CREATE TABLE training.products (
-  product_id INT PRIMARY KEY,
-  name NVARCHAR(200) NOT NULL,
-  category_id INT NOT NULL,
-  price DECIMAL(10,2) NULL
-);
-```
-- `training.categories`:
-```sql
-CREATE TABLE training.categories (
-  category_id INT PRIMARY KEY,
-  name NVARCHAR(100) NOT NULL
+CREATE TABLE test.dbo.articles (
+    article_id BIGINT IDENTITY PRIMARY KEY,
+    title NVARCHAR(400) NOT NULL,
+    body NVARCHAR(MAX) NOT NULL,
+    tags NVARCHAR(400) NULL,
+    author_id INT NULL,
+    published_at DATETIME NOT NULL
 );
 ```
 
-## 4. Query chính
-### 4.1 Top N products by revenue
+## 4. Stored procedure
+Stored procedure hien tai:
 ```sql
-DECLARE @from DATETIME = '2026-03-01';
-DECLARE @to DATETIME = '2026-03-31';
-DECLARE @topN INT = 10;
-
-SELECT TOP(@topN)
-    p.product_id,
-    p.name,
-    SUM(oi.qty * oi.price) AS total_revenue,
-    SUM(oi.qty) AS total_qty
-FROM training.products p
-JOIN training.order_items oi
-  ON oi.product_id = p.product_id
-JOIN training.orders o
-  ON o.order_id = oi.order_id
-WHERE o.created_at BETWEEN @from AND @to
-GROUP BY p.product_id, p.name
-ORDER BY total_revenue DESC;
+CREATE PROCEDURE dbo.sp_SearchArticles
+    @q NVARCHAR(400) = NULL,
+    @tags NVARCHAR(400) = NULL,
+    @author_id INT = NULL,
+    @start_date DATETIME = NULL,
+    @end_date DATETIME = NULL,
+    @page_size INT = 20,
+    @last_id BIGINT = NULL,
+    @sort_by NVARCHAR(50) = 'date',
+    @sort_dir NVARCHAR(4) = 'DESC',
+    @debug BIT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    -- Dynamic SQL via sp_executesql
+END
 ```
 
-### 4.2 Revenue per category + %
+Procedure ho tro:
+- Search theo `@q` tren `title` va `body`.
+- Filter tags bang tag list phan tach boi dau phay.
+- Filter theo `author_id`, `start_date`, `end_date`.
+- Keyset paging voi `@last_id`.
+- Sort theo whitelist `date`, `title`, `author`.
+- Tra result set article va `total_count` o result set thu 2 cho trang dau.
+
+## 5. Logic tim kiem ASP
+`includes/search.inc`:
+- Validate `pageSize`, `lastId`, `sortBy`, `sortDir`.
+- Goi `dbo.sp_SearchArticles` bang `ADODB.Command`.
+- Truyen parameter hoa day du thay vi noi chuoi SQL.
+- Doc result set article vao `Scripting.Dictionary`.
+- Doc `total_count` tu result set tiep theo.
+
+`search.asp`:
+- Nhan query string `q`, `tags`, `from`, `to`, `pageSize`, `lastId`, `sort_by`, `sort_dir`.
+- Hien thi ket qua search.
+- Ho tro sort link va keyset pagination.
+- Ho tro export page hien tai qua `export_search_results.asp`.
+
+## 6. Import va export
+### 6.1 Streaming import
+`import_articles.asp`:
+- Luu file upload tam vao `uploads/`.
+- Doc line-by-line de tranh load toan bo file vao memory.
+- Validate field bat buoc, ngay, `author_id`.
+- Tach batch co `article_id` va khong co `article_id`.
+- Dung `MERGE` cho rows co `article_id`.
+- Dung `INSERT` thuong cho rows khong co `article_id`.
+- Ghi log vao `logs/import_logs.txt` va `test.dbo.import_logs` qua helper log.
+
+### 6.2 Export CSV
+`export_search_results.asp`:
+- Goi lai `SearchArticles(...)` voi bo filter hien tai.
+- Xuat CSV cho page hien tai.
+- Escape gia tri CSV an toan khi co dau phay, xuong dong, dau nhay kep.
+
+## 7. Toi uu va performance
+Da ap dung:
+- Dynamic SQL dung `sp_executesql` de tan dung parameterization.
+- Keyset pagination de tranh `OFFSET` tren tap du lieu lon.
+- Sort whitelist de tranh dynamic `ORDER BY` khong an toan.
+- Index trong `sql/sp_SearchArticles.sql`:
 ```sql
-SELECT c.category_id,
-       c.name AS category_name,
-       SUM(oi.qty * oi.price) AS revenue,
-       SUM(oi.qty * oi.price) * 1.0 / NULLIF(t.total, 0) AS pct_total
-FROM training.categories c
-JOIN training.products p ON p.category_id = c.category_id
-JOIN training.order_items oi ON oi.product_id = p.product_id
-JOIN training.orders o ON o.order_id = oi.order_id
-CROSS APPLY (SELECT SUM(oi2.qty * oi2.price) AS total
-             FROM training.order_items oi2
-             JOIN training.orders o2 ON o2.order_id = oi2.order_id
-             WHERE o2.created_at BETWEEN @from AND @to) t
-WHERE o.created_at BETWEEN @from AND @to
-GROUP BY c.category_id, c.name, t.total
-ORDER BY revenue DESC;
+CREATE INDEX IX_Articles_PublishedAt ON test.dbo.articles(published_at);
+CREATE INDEX IX_Articles_Tags ON test.dbo.articles(tags)
+    INCLUDE (title, author_id, published_at);
+CREATE INDEX IX_Articles_Title ON test.dbo.articles(title)
+    INCLUDE (published_at, tags, author_id);
+CREATE INDEX IX_Articles_AuthorId ON test.dbo.articles(author_id)
+    INCLUDE (title, published_at, tags);
 ```
 
-### 4.3 Running total per day (window function)
-```sql
-SELECT d.report_date,
-       d.daily_revenue,
-       SUM(d.daily_revenue) OVER (ORDER BY d.report_date ROWS UNBOUNDED PRECEDING) AS running_revenue
-FROM (
-    SELECT CAST(o.created_at AS DATE) AS report_date,
-           SUM(oi.qty * oi.price) AS daily_revenue
-    FROM training.orders o
-    JOIN training.order_items oi ON oi.order_id = o.order_id
-    WHERE o.created_at BETWEEN @from AND @to
-    GROUP BY CAST(o.created_at AS DATE)
-) d
-ORDER BY d.report_date;
-```
+Khuyen nghi tiep theo:
+- Them benchmark P95 tren du lieu lon hon.
+- Bat full-text search neu body lon va truy van keyword nang.
+- Capture execution plan cho worst-case query.
 
-## 5. Import scripts
-- `upload_products.asp` + `import_products.asp`
-- `upload_categories.asp` + `import_categories.asp`
-- `upload_order_items.asp` + `import_order_items.asp`
+## 8. Bao mat va validation
+- Stored procedure dung parameterized SQL.
+- ASP goi stored procedure bang `ADODB.Command`.
+- Validate `sort_by` theo whitelist.
+- Validate date inputs tren ASP.
+- Validate upload file CSV va du lieu tung dong khi import.
+- Yeu cau `IsAuthenticated()` cho cac trang lien quan.
 
-Mỗi script:
-- Kiểm tra `Request.TotalBytes` và file upload.
-- Lưu tạm file vào `/uploads`.
-- Đọc qua `ADODB.Stream` (UTF-8) để xử lý BOM.
-- Split `vbCrLf`, skip dòng header/rỗng.
-- Validate kiểu dữ liệu `IsNumeric`, ngày.
-- Build batch giá trị và `INSERT` khi đủ batch.
-- Ghi lỗi vào `logs/import_logs.txt`.
+## 9. Ket qua va ghi chu debug
+Da xu ly cac van de trong qua trinh trien khai:
+- Sua schema insert log cho phu hop `test.dbo.import_logs`.
+- Tach batch import co/khong co `article_id` de tranh loi `IDENTITY_INSERT`.
+- Sua stored procedure de hop le voi SQL Server (`dbo.sp_SearchArticles`, `USE test`).
+- Sua filter tags va keyset paging.
+- Sua flow doc result set trong ASP.
+- Sua export CSV helper va object access trong `Scripting.Dictionary`.
 
-## 6. Optimization
-- Indexes:
-```sql
-CREATE INDEX idx_orders_created_at ON training.orders(created_at);
-CREATE INDEX idx_order_items_product_id ON training.order_items(product_id);
-CREATE INDEX idx_order_items_order_id ON training.order_items(order_id);
-CREATE INDEX idx_products_category_id ON training.products(category_id);
-```
-- Dùng query plan: index seek, avoid scans, no SELECT *.
-- Nếu cần, dùng bảng tổng hợp `sales_summary_daily` cập nhật incremental.
+## 10. Deliverables
+- `sql/sp_SearchArticles.sql`
+- `search.asp`
+- `includes/search.inc`
+- `export_search_results.asp`
+- `upload_articles.asp`
+- `import_articles.asp`
+- `sample_data/articles_sample.csv`
+- `logs/import_logs.txt`
+- `README.md`
+- `report.md`
 
-## 7. Kết quả benchmark (mẫu)
-### 7.1 Thời gian thực hiện
-- TopN query: 1.2s (target <1.5s)
-- Category breakdown: 1.8s (target <2s)
-- Running total query: 1.1s
-
-### 7.2 Thống kê import
-- products: 500 rows, 0.19s
-- categories: 500 rows, 0.12s
-- order_items: 1000 orders + 4000 order items, 2.695s
-
-### 7.3 Kết quả export CSV
-- `export_sales_report.asp` trả file CSV trong 93ms.
-
-## 8. Data validation + lỗi xử lý
-- Các dòng invalid số/dates bị skip + log.
-- Dòng header BOM được xoá bằng `Replace(..., ChrW(&HFEFF), "")`.
-- Nếu đã import orders (1000 success) và items vẫn fail 1 phần (không đủ FK), data vẫn consistent.
-
-## 9. Ghi chú an ninh
-- Toàn bộ queries dùng parameterized.
-- Kiểm tra `IsAuthenticated()` cho endpoint.
-- Validate `from`, `to` => `If Not IsDate...`.
-- Limit range to max 365 ngày.
-
-## 10. Kết luận
-Đã hoàn thành yêu cầu Lab 4:
-- Feature set đúng.
-- Performance target đạt hoặc có plan tối ưu.
-- Output native CSV hoạt động.
-- Tài liệu minh bạch (README + report).
+## 11. Ket luan
+Lab 5 da duoc cap nhat theo huong:
+- Search articles bang stored procedure tren SQL Server.
+- ASP goi SP qua `ADODB.Command`.
+- Ho tro filter, sort, keyset paging, export CSV.
+- Import articles theo streaming batch.
+- Tai lieu README va report dong bo voi code hien tai.

@@ -1,0 +1,13 @@
+3/27/2026 11:05:15 AM - lab5 - 
+3/27/2026 11:05:48 AM - lab5 - Search performed: q=database, results=3
+3/27/2026 11:06:24 AM - lab5 - Search performed: q=database, results=3
+3/27/2026 11:06:36 AM - lab5 - Search performed: q=database, results=3
+3/27/2026 11:07:23 AM - lab5 - Search performed: q=database, results=3
+3/27/2026 11:07:29 AM - lab5 - Search performed: q=, results=6
+3/27/2026 11:14:12 AM - lab5 - Database query error: Error converting data type varchar to int.
+3/27/2026 11:15:24 AM - lab5 - 
+3/27/2026 11:15:54 AM - lab5 - 
+3/27/2026 11:15:55 AM - lab5 - 
+3/27/2026 11:16:02 AM - lab5 - 
+3/27/2026 11:16:09 AM - lab5 - 
+3/27/2026 11:16:10 AM - lab5 - 
