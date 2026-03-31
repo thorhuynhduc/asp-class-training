@@ -1,0 +1,100 @@
+<SCRIPT LANGUAGE="VBScript" RUNAT="Server">
+'===================================================
+' global.asa - Application and Session Lifecycle
+'===================================================
+
+' Application_OnStart: Runs when application first starts
+Sub Application_OnStart()
+    ' Set application-level variables
+    Application.Lock
+
+    Application("app_name") = "Classic ASP Advanced Features Lab"
+    Application("app_version") = "6.0"
+    Application("app_start_time") = Now()
+    Application("total_visits") = 0
+    Application("active_sessions") = 0
+
+    ' Configuration flags
+    Application("debug_mode") = False
+    Application("enable_ajax") = True
+    Application("default_page_size") = 50
+
+    ' Connection strings for different databases
+    Application("access_db_path") = Server.MapPath("db/training_access.accdb")
+    Application("sql_conn_string") = "Provider=SQLOLEDB;Data Source=localhost\SQLEXPRESS;Initial Catalog=training;Integrated Security=SSPI;TrustServerCertificate=true;"
+
+    ' Log application start
+    Dim fso, logFile
+    Set fso = Server.CreateObject("Scripting.FileSystemObject")
+    Set logFile = fso.OpenTextFile(Server.MapPath("logs/application.log"), 8, True)
+    logFile.WriteLine Now() & " - APPLICATION STARTED - Version: " & Application("app_version")
+    logFile.Close
+    Set logFile = Nothing
+    Set fso = Nothing
+
+    Application.Unlock
+End Sub
+
+' Application_OnEnd: Runs when application ends (IIS restart/recycle)
+Sub Application_OnEnd()
+    Dim fso, logFile
+    Set fso = Server.CreateObject("Scripting.FileSystemObject")
+    Set logFile = fso.OpenTextFile(Server.MapPath("logs/application.log"), 8, True)
+    logFile.WriteLine Now() & " - APPLICATION ENDED - Total visits: " & Application("total_visits")
+    logFile.Close
+    Set logFile = Nothing
+    Set fso = Nothing
+End Sub
+
+' Session_OnStart: Runs when a new session begins
+Sub Session_OnStart()
+    Session.Timeout = 20 ' 20 minutes timeout
+
+    ' Set default session variables
+    Session("session_start") = Now()
+    Session("visit_count") = 0
+    Session("user_id") = ""
+    Session("username") = ""
+    Session("is_authenticated") = False
+
+    ' Update application counters
+    Application.Lock
+    Application("active_sessions") = Application("active_sessions") + 1
+    Application("total_visits") = Application("total_visits") + 1
+    Application.Unlock
+
+    ' Generate session token for CSRF protection
+    Dim tokenGuid
+    Set tokenGuid = Server.CreateObject("Scriptlet.TypeLib")
+    Session("csrf_token") = Replace(tokenGuid.Guid, "-", "")
+    Set tokenGuid = Nothing
+
+    ' Log session start
+    Dim fso, logFile
+    Set fso = Server.CreateObject("Scripting.FileSystemObject")
+    Set logFile = fso.OpenTextFile(Server.MapPath("logs/session.log"), 8, True)
+    logFile.WriteLine Now() & " - SESSION STARTED - SessionID: " & Session.SessionID & " - IP: " & Request.ServerVariables("REMOTE_ADDR")
+    logFile.Close
+    Set logFile = Nothing
+    Set fso = Nothing
+End Sub
+
+' Session_OnEnd: Runs when session expires or is abandoned
+Sub Session_OnEnd()
+    ' Update application counters
+    Application.Lock
+    If Application("active_sessions") > 0 Then
+        Application("active_sessions") = Application("active_sessions") - 1
+    End If
+    Application.Unlock
+
+    ' Log session end
+    Dim fso, logFile
+    Set fso = Server.CreateObject("Scripting.FileSystemObject")
+    Set logFile = fso.OpenTextFile(Server.MapPath("logs/session.log"), 8, True)
+    logFile.WriteLine Now() & " - SESSION ENDED - SessionID: " & Session.SessionID
+    logFile.Close
+    Set logFile = Nothing
+    Set fso = Nothing
+End Sub
+</SCRIPT>

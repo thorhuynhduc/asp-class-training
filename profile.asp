@@ -172,6 +172,15 @@ Set profile = GetUserProfile(Session("userId"))
                     📤 Upload Accounts
                 </a>
             </div>
+
+            <div class="actions">
+                <a href="upload_access.asp" class="btn btn-primary">
+                    Upload Products to microsoft Access
+                </a>
+                <a href="products_list.asp" class="btn btn-primary">
+                    Go to Product list from microsoft Access
+                </a>
+            </div>
             
             <div class="actions">
                 <a href="orders_list.asp" class="btn btn-primary">

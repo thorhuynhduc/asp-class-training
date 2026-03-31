@@ -40,7 +40,9 @@ Function AuthenticateUser(username, password)
         If VerifyPassword(password, rs("password_hash"), rs("salt")) Then
             ' Đăng nhập thành công
             Session("userId") = rs("id")
+            Session("user_id") = rs("id")
             Session("username") = rs("username")
+            Session("is_authenticated") = True
             Session("login_time") = Now()
             
             ' Tạo CSRF token mới
@@ -75,7 +77,32 @@ End Function
 
 ' Hàm kiểm tra session
 Function IsAuthenticated()
-    IsAuthenticated = (Session("userId") <> "" And Not IsNull(Session("userId")))
+    Dim currentUserId, currentLegacyUserId, currentUsername, currentIsAuthenticated
+
+    currentUserId = ""
+    currentLegacyUserId = ""
+    currentUsername = ""
+    currentIsAuthenticated = False
+
+    On Error Resume Next
+    currentUserId = Session("userId")
+    currentLegacyUserId = Session("user_id")
+    currentUsername = Session("username")
+    currentIsAuthenticated = CBool(Session("is_authenticated"))
+    On Error GoTo 0
+
+    If Not IsNull(currentUserId) And currentUserId <> "" Then
+        IsAuthenticated = True
+        Exit Function
+    End If
+
+    If Not IsNull(currentLegacyUserId) And currentLegacyUserId <> "" Then
+        Session("userId") = currentLegacyUserId
+        IsAuthenticated = True
+        Exit Function
+    End If
+
+    IsAuthenticated = (currentIsAuthenticated And Not IsNull(currentUsername) And currentUsername <> "")
 End Function
 
 ' Hàm lấy thông tin profile
@@ -118,8 +145,10 @@ End Function
 Sub Logout()
     ' Xóa session
     Session.Contents.Remove("userId")
+    Session.Contents.Remove("user_id")
     Session.Contents.Remove("username")
     Session.Contents.Remove("login_time")
+    Session.Contents.Remove("is_authenticated")
     Session.Contents.Remove("csrf_token")
     Session.Abandon
     

@@ -1,120 +1,46 @@
-﻿# Lab 5 Full Spec
+﻿# Lab 6: Classic ASP Advanced Features
 
-## Tieu de
+## 📚 Overview
 
-Search nang cao Articles voi Stored Procedure va streaming import
+This lab focuses on implementing advanced features in a Classic ASP application. The goal is to build a robust system that demonstrates a deep understanding of application lifecycle management, asynchronous client-server communication, database operations with Microsoft Access, and modern web development practices like infinite scrolling and safe data import/export.
 
-## Muc tieu hoc
+## 🎯 Learning Objectives
 
-- Implement search/filter nang cao cho `test.dbo.articles` bang stored procedure tren SQL Server.
-- Streaming import articles CSV lon; export search results CSV.
-- Toi uu performance va bao mat.
+By completing this lab, you will be able to:
 
-## Bat buoc
+- Master **Global.asa** for managing Application and Session lifecycles.
+- Implement **AJAX** using `XMLHttpRequest`/`Fetch` for dynamic page updates without full reloads.
+- Connect to and perform CRUD operations on **Microsoft Access (.mdb/.accdb)** databases using ADODB.
+- Handle **UTF-8 with BOM** correctly for safe import/export of CSV files.
+- Build an **infinite scrolling** mechanism to efficiently load and display large datasets.
 
-- Viet stored procedure `dbo.sp_SearchArticles` de thuc hien logic tim kiem, loc, phan trang, sap xep.
-- ASP phai goi stored procedure bang `ADODB.Command` voi parameters.
+---
 
-## Stored Procedure yeu cau
+## 1️⃣ Functional Requirements
 
-- Signature hien tai trong repo:
+### A. Global.asa & Session/Application Management
 
-```sql
-CREATE PROCEDURE dbo.sp_SearchArticles
-    @q NVARCHAR(400) = NULL,
-    @tags NVARCHAR(400) = NULL,
-    @author_id INT = NULL,
-    @start_date DATETIME = NULL,
-    @end_date DATETIME = NULL,
-    @page_size INT = 20,
-    @last_id BIGINT = NULL,
-    @sort_by NVARCHAR(50) = 'date',
-    @sort_dir NVARCHAR(4) = 'DESC'
-AS
-BEGIN
-    SET NOCOUNT ON;
-    -- Implementation uses sp_executesql and returns
-    -- article result set plus optional total_count result set
-END
-```
+The `global.asa` file is the central point for managing application-level events.
 
-- Procedure phai:
-  - Tra result set gom `article_id, title, snippet, tags, author_id, published_at`.
-  - Ho tro keyset paging voi `@last_id`.
-  - Bao ve chong SQL injection; dynamic SQL phai dung `sp_executesql` voi tham so.
-  - Ho tro sap xep theo whitelist `date`, `title`, `author`.
-  - Toi uu bang index va co the mo rong sang full-text search neu can.
+- **`Application_OnStart`**: Initializes global variables (e.g., `Application("app_name") = "Classic ASP Lab 6"`).
+- **`Session_OnStart`**: Sets default session variables or logs user session start events.
+- **`Session_OnEnd`**: Performs cleanup or logging when a user's session ends.
 
-## Yeu cau chuc nang ASP
+### B. AJAX Integration for Infinite Scrolling
 
-- `search.asp?q=&tags=&from=&to=&pageSize=&lastId=&sort_by=&sort_dir=` goi `dbo.sp_SearchArticles` bang `ADODB.Command`, hien thi ket qua tim kiem.
-- `export_search_results.asp` export CSV cho page ket qua hien tai.
-- `upload_articles.asp` + `import_articles.asp` ho tro streaming import CSV lon, body lon, batch insert.
+- **`products_list.asp`**: The main page that displays a list of products.
+- **Infinite Scroll**: When the user scrolls to the bottom of the page, an AJAX call is triggered.
+- **AJAX Handler (`ajax_handler.asp`)**: An endpoint that accepts a `page` or `offset` parameter and returns a JSON object containing the next batch of data (e.g., 50-100 rows).
+- **Client-Side**: JavaScript (using `fetch` or `XMLHttpRequest`) appends the new rows to the HTML table, creating a seamless scrolling experience.
 
-## DB Schema
+### C. Microsoft Access Database
 
-```sql
-CREATE TABLE test.dbo.articles (
-    article_id BIGINT IDENTITY PRIMARY KEY,
-    title NVARCHAR(400) NOT NULL,
-    body NVARCHAR(MAX) NOT NULL,
-    tags NVARCHAR(400) NULL,
-    author_id INT NULL,
-    published_at DATETIME NOT NULL
-);
-```
-
-## CSV header mau
-
-```text
-article_id,title,body,tags,author_id,published_at
-```
-
-## Pages / Files
-
-- `sql/sp_SearchArticles.sql`: full implementation cua stored procedure.
-- `search.asp`: search UI va ket qua.
-- `includes/search.inc`: helper goi stored procedure qua `ADODB.Command`.
-- `export_search_results.asp`: export CSV cho search result hien tai.
-- `upload_articles.asp`, `import_articles.asp`: upload va streaming import articles.
-- `sample_data/articles_sample.csv`: du lieu mau de import/test.
-- `report.md`: benchmark, execution plan, profiling, ghi chu toi uu.
-
-## Performance
-
-- Typical search queries P95 < 600ms tren VM chuan.
-- Neu khong dat, can nop execution plan va giai trinh toi uu.
-
-## Security
-
-- Stored procedure phai dung parameters.
-- ASP phai goi stored procedure bang `ADODB.Command` voi parameters.
-- Validate `sort_by` theo whitelist de tranh injection qua dynamic `ORDER BY`.
-- Validate input `from`, `to`, `pageSize`, `lastId`.
-
-## Testing
-
-- Provide sample queries va benchmark results.
-- Include worst-case query profiling.
-- Test import voi file CSV lon va export CSV ket qua search.
-
-## Deliverables
-
-- `sql/sp_SearchArticles.sql`
-- `search.asp`
-- `includes/search.inc`
-- `export_search_results.asp`
-- `upload_articles.asp`
-- `import_articles.asp`
-- sample CSV / generator
-- execution plans
-- logs
-- `report.md`
-
-## Acceptance criteria
-
-- Stored procedure tra ket qua dung va an toan.
-- ASP goi stored procedure bang `ADODB.Command`.
-- Import streaming hoat dong voi file CSV lon.
-- Export CSV hoat dong.
-- Search latency dat target, hoac co execution plan va giai trinh toi uu.
+- **Database File**: `db/training_access.mdb`
+- **Tables**: A sample `products` table is used for demonstration.
+    ```sql
+    CREATE TABLE products (
+        product_id AUTOINCREMENT PRIMARY KEY,
+        name TEXT(255) NOT NULL,
+        category TEXT(100),
+        price CURRENCY
+    );

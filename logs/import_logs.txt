@@ -1,31 +1,5 @@
-3/27/2026 11:54:50 AM - lab5 - 
-3/27/2026 11:55:26 AM - lab5 - 
-3/27/2026 11:55:27 AM - lab5 - 
-3/27/2026 11:55:28 AM - lab5 - 
-3/27/2026 11:55:28 AM - lab5 - 
-3/27/2026 12:11:21 PM - lab5 - Search performed: q=database, results=3
-3/27/2026 12:11:26 PM - lab5 - Search performed: q=, results=1
-3/27/2026 12:11:39 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:11:44 PM - lab5 - Search performed: q=database, results=3
-3/27/2026 12:11:48 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:11:52 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:11:55 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:11:57 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:11:58 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:00 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:01 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:02 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:03 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:06 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:07 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:07 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:09 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:17 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:12:30 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:13:12 PM - lab5 - Search performed: q=, results=6
-3/27/2026 12:13:59 PM - lab5 - Search results exported: 6 rows
-3/27/2026 1:40:41 PM - lab2 - Login successful: admin and id: 1
-3/27/2026 1:40:45 PM - lab5 - Search performed: q=, results=6
-3/27/2026 1:40:49 PM - lab5 - Search performed: q=database, results=3
-3/27/2026 1:40:59 PM - lab5 - Search performed: q=Patterns, results=1
-3/27/2026 1:41:10 PM - lab5 - Search performed: q=, results=1
+3/31/2026 1:44:26 PM - lab2 - Login successful: admin and id: 1
+3/31/2026 1:46:00 PM - lab2 - Login successful: admin and id: 1
+3/31/2026 2:03:26 PM - lab2 - Login successful: admin and id: 1
+3/31/2026 3:02:18 PM - lab2 - Login successful: admin and id: 1
+3/31/2026 3:27:44 PM - lab2 - Login successful: admin and id: 1
